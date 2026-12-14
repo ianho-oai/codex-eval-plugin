@@ -27,6 +27,7 @@ class ParallelTests(Workspace):
     def test_five_slots_refill_before_slowest_finishes_and_resume_skips(self):
         self.prepare()
         guard = threading.Lock()
+        first_wave = threading.Barrier(5, timeout=10)
         sixth = threading.Event()
         active = peak = started = 0
         def attempt(cell, *args):
@@ -34,10 +35,11 @@ class ParallelTests(Workspace):
             with guard:
                 started += 1; index = started; active += 1; peak = max(peak, active)
                 if index == 6: sixth.set()
+            # Hold all five slots until the last worker starts, even on slow hosts.
+            if index <= 5:
+                first_wave.wait()
             if index == 1:
                 self.assertTrue(sixth.wait(5), 'Queue waited for the whole first wave')
-            else:
-                time.sleep(0.12)
             with guard: active -= 1
             return self.row(cell)
         output = self.root / 'run'

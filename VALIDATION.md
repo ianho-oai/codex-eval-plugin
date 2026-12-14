@@ -1,5 +1,12 @@
 # Validation guide
 
+## 0.13.0 experiments — 2026-12-14
+
+- All 161 offline tests passed. The five-worker test now synchronizes the first five attempts before checking refill, removing the timing assumption behind the October failure. The timeout-output test also passed.
+- Self-check, both dashboard JavaScript syntax checks, local documentation links, and diff checks passed. The 60-file ZIP passed checksum verification and self-check after extraction. It contains exactly one skill. All three synthetic baselines failed and all three known-good solutions passed. The extracted CLI accepted the five opt-in October catalog entries at medium effort. No live provider requests were made.
+- Chromium checks against the extracted package covered switching experiments, duplicate task names, task and model filters, reload, removal of obsolete task-set URL scope, and partial and empty experiments. A downloaded CSV contained all three repeats for the single selected task and model.
+- Regression tests cover missing or malformed run evidence, selection validation, experiment isolation, locked index updates, run registration, and preservation of source artifacts.
+
 ## 0.12.1 shared-workflow packaging — 2026-09-25
 
 All 151 offline tests, skill validation, self-check, local Markdown links, and diff checks passed. The standalone export has 59 files and exactly one skill. Its extraction test verifies that the skill reaches the same shared workflow shipped in the repository, every packaged local documentation link resolves inside the package, and self-check rejects a missing workflow guide. The existing operational procedure was moved intact apart from its title and version-consistent entrypoint guidance. No inference calls or dashboard UI changes were made.

@@ -94,7 +94,63 @@
       "cache_write_1h": 20,
       "output": 50,
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+    },
+    "gpt-6.1-sol": {
+      "input": 2,
+      "cached_input": 0.1,
+      "cache_write": 2.5,
+      "output": 10,
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "model_source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+      "checked_at": "2026-10-22",
+      "long_context_threshold": 272000,
+      "long_input_multiplier": 2,
+      "long_output_multiplier": 1.5
+    },
+    "gpt-6-luna": {
+      "input": 0.1,
+      "cached_input": 0.01,
+      "cache_write": 0.125,
+      "output": 0.5,
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "model_source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+      "checked_at": "2026-10-22",
+      "long_context_threshold": 272000,
+      "long_input_multiplier": 2,
+      "long_output_multiplier": 1.5
+    },
+    "claude-opus-5-5": {
+      "input": 4,
+      "cached_input": 0.2,
+      "cache_write": 5,
+      "cache_write_1h": 8,
+      "output": 20,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_at": "2026-10-22"
+    },
+    "claude-sonnet-5-5": {
+      "input": 2,
+      "cached_input": 0.1,
+      "cache_write": 2.5,
+      "cache_write_1h": 4,
+      "output": 10,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_at": "2026-10-22"
+    },
+    "claude-haiku-5-5": {
+      "input": 0.1,
+      "cached_input": 0.01,
+      "cache_write": 0.125,
+      "cache_write_1h": 0.2,
+      "output": 0.5,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_at": "2026-10-22",
+      "long_context_threshold": 100000,
+      "long_input_multiplier": 5,
+      "long_output_multiplier": 5,
+      "pricing_note": "Base rates apply to prompts up to 100,000 input tokens; above this threshold all input, cache-read, cache-write (5m and 1h), and output rates are 5x. Reference pricing only: the harness uses native Claude Code total_cost_usd and leaves missing cost unavailable."
     }
   },
-  "openai_checked_at": "2026-09-10"
+  "openai_checked_at": "2026-09-10",
+  "updated_at": "2026-10-22"
 }

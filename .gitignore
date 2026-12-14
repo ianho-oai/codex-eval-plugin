@@ -20,6 +20,7 @@ coverage/
 /results/
 /logs/
 /local/
+/.local/
 *.log
 # Common CLI artifacts accidentally written at the repository root.
 /discovery.json

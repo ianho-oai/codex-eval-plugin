@@ -23,6 +23,7 @@ Keep the skill entrypoint, starter prompt and READMEs short: explain how to star
 
 ## Engineering invariants
 
+- `experiment.json` is a customer-owned organizational index: experiment → task sets → referenced suites/runs. It never changes sealed suite/run data. Ask new versus existing experiment at each new evaluation request; honor an explicit choice already supplied. Dashboard experiment scope is explicit and does not expand to unrelated runs. Preserve unavailable evidence as partial coverage.
 - Customer data, credentials, repository snapshots and raw results stay in ignored evaluation directories. Exports contain original code, synthetic examples and public-source references.
 - The host agent designs tasks and interprets evidence. Native provider CLIs perform evaluated coding work; deterministic verifiers decide scores. No model generates dashboards or scores after approval.
 - Keep tasks, settings, CLI versions, pricing and engine contents frozen for approved execution. Preserve existing engines while runs are active or pending. Changed inputs require a new validated revision and approval within the customer's actual authorization.

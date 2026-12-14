@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-09-10",
+  "checked_at": "2026-10-22",
   "note": "Public catalog snapshot, not an account entitlement or a perpetual latest-model selector. Review refresh output, capability support and prices. Different providers have different effort semantics.",
   "models": [
     {
@@ -16,7 +16,8 @@
         "max"
       ],
       "availability": "verify on customer account",
-      "source": "https://developers.openai.com/api/docs/models/gpt-5.6-sol"
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+      "checked_at": "2026-09-10"
     },
     {
       "id": "gpt-5.6-terra",
@@ -31,7 +32,8 @@
         "max"
       ],
       "availability": "verify on customer account",
-      "source": "https://developers.openai.com/api/docs/models/gpt-5.6-terra"
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.6-terra",
+      "checked_at": "2026-09-10"
     },
     {
       "id": "gpt-5.6-luna",
@@ -46,7 +48,8 @@
         "max"
       ],
       "availability": "verify on customer account",
-      "source": "https://developers.openai.com/api/docs/models/gpt-5.6-luna"
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.6-luna",
+      "checked_at": "2026-09-10"
     },
     {
       "id": "gpt-6-astra",
@@ -61,7 +64,88 @@
         "max"
       ],
       "availability": "verify on customer account",
-      "source": "https://developers.openai.com/api/docs/models/gpt-6-astra"
+      "source": "https://developers.openai.com/api/docs/models/gpt-6-astra",
+      "checked_at": "2026-09-10"
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "provider": "codex",
+      "default": false,
+      "default_effort": "medium",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "availability": "Explicit selection; verify account access and the pinned native CLI before approving a suite. No inference access probe performed.",
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+      "checked_at": "2026-10-22"
+    },
+    {
+      "id": "gpt-6-luna",
+      "provider": "codex",
+      "default": false,
+      "default_effort": "medium",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "availability": "Explicit selection; verify account access and the pinned native CLI before approving a suite. No inference access probe performed.",
+      "source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+      "checked_at": "2026-10-22"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "provider": "claude",
+      "default": false,
+      "default_effort": "medium",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "availability": "Explicit selection; verify account access and the pinned native CLI before approving a suite. No inference access probe performed.",
+      "source": "https://platform.claude.com/docs/en/models/overview",
+      "checked_at": "2026-10-22"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "provider": "claude",
+      "default": false,
+      "default_effort": "medium",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "availability": "Explicit selection; verify account access and the pinned native CLI before approving a suite. No inference access probe performed.",
+      "source": "https://platform.claude.com/docs/en/models/overview",
+      "checked_at": "2026-10-22"
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "provider": "claude",
+      "default": false,
+      "default_effort": "medium",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "availability": "Explicit selection; verify account access and the pinned native CLI before approving a suite. No inference access probe performed.",
+      "source": "https://platform.claude.com/docs/en/models/overview",
+      "checked_at": "2026-10-22"
     },
     {
       "id": "claude-fable-5-1",
@@ -78,7 +162,8 @@
       "availability": "verify on customer account",
       "source": "https://platform.claude.com/docs/en/models/overview",
       "minimum_cli_version": "2.1.251",
-      "cli_requirement_evidence": "Native CLI compatibility minimum; verify the installed executable and account access before approving a suite."
+      "cli_requirement_evidence": "Native CLI compatibility minimum; verify the installed executable and account access before approving a suite.",
+      "checked_at": "2026-09-10"
     },
     {
       "id": "claude-opus-5",
@@ -93,7 +178,8 @@
         "max"
       ],
       "availability": "verify on customer account",
-      "source": "https://platform.claude.com/docs/en/models/overview"
+      "source": "https://platform.claude.com/docs/en/models/overview",
+      "checked_at": "2026-09-10"
     },
     {
       "id": "claude-sonnet-5",
@@ -108,7 +194,8 @@
         "max"
       ],
       "availability": "verify on customer account",
-      "source": "https://platform.claude.com/docs/en/models/overview"
+      "source": "https://platform.claude.com/docs/en/models/overview",
+      "checked_at": "2026-09-10"
     },
     {
       "id": "claude-haiku-4-5-20251001",
@@ -119,7 +206,8 @@
         "default"
       ],
       "availability": "verify on customer account",
-      "source": "https://platform.claude.com/docs/en/models/overview"
+      "source": "https://platform.claude.com/docs/en/models/overview",
+      "checked_at": "2026-09-10"
     },
     {
       "id": "claude-mythos-5-1",
@@ -134,7 +222,8 @@
         "max"
       ],
       "availability": "Explicit opt-in only after verifying account access and native CLI support; excluded from default evaluations.",
-      "source": "https://platform.claude.com/docs/en/models/overview"
+      "source": "https://platform.claude.com/docs/en/models/overview",
+      "checked_at": "2026-09-10"
     },
     {
       "id": "gpt-5.4",
@@ -212,6 +301,9 @@
   "effort_sources": [
     "Codex 0.153.4 model capability cache",
     "Claude Code 2.1.220 --help --effort",
-    "https://platform.claude.com/docs/en/build-with-claude/effort"
+    "https://platform.claude.com/docs/en/build-with-claude/effort",
+    "Codex 0.163.0 model capability cache (2026-10-22): gpt-6.1-sol and gpt-6-luna; low through max only for the fixed single-agent harness.",
+    "Claude Code 2.1.258 --help --effort (2026-10-22); generic flag support is not proof of model access.",
+    "https://learn.chatgpt.com/docs/models"
   ]
 }

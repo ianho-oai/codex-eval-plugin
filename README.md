@@ -12,10 +12,11 @@ The file contains both installation commands and a copy-ready kickoff prompt. Pl
 
 ## The flow at a glance
 
-**Install → describe your work → approve tasks → approve the run plan → run and review → compare results.**
+**Install → choose new or existing experiment → describe your work → approve tasks → approve the run plan → run and review → compare results.**
 
 | Step | What the agent does | What you provide or decide |
 | --- | --- | --- |
+| 0. Choose experiment | Asks whether to create a new experiment or use an existing one, and lists saved experiments. | Choose the experiment and task set, or name a new one. |
 | 1. Discover | Learns the workflows and shows a coverage receipt with actual sources, dates, sampling limits, and confirmed scope. | Describe your work, allow selected local session history from the last 90 days, share selected repositories/PRs/MRs, or combine these. You can end discovery at any point. |
 | 2. Propose | Proposes three Basic and five distinct Hard tasks per workflow (eight by default), emphasizing repository investigation, feature integration, and recovery/compatibility, with short descriptions, acceptance checks, and benchmark inspiration or original-design rationale. | Approve the task list or ask for changes. |
 | 3. Prepare | Builds self-contained fixtures, checks starting-code failure and valid solutions, and audits graders against visible requirements. Checks CLI compatibility and model access. | Provide API keys securely and handle any required CLI upgrade or account-access step. |
@@ -43,6 +44,8 @@ The main checkpoints for you are **task approval** and **run-plan approval**. Af
 The example matrix is **3 tasks × 36 model/effort configurations × 1 repeat = 108 scheduled attempts**. Catalog inclusion does not guarantee account access. Doctor checks local prerequisites and CLI versions; `doctor --check-model-access` also checks Codex/Claude IDs against account-visible models. Copilot requires the documented model-picker and approved smoke checks. See [provider troubleshooting](docs/TROUBLESHOOTING.md) before a large sweep.
 
 ## One workflow, two entrypoints
+
+Each evaluation starts with **“Create a new experiment, or use an existing experiment?”** An experiment groups one or more task sets and their runs. The dashboard lets you switch experiments and select tasks directly; existing results can be linked without moving their files. See [experiment commands](docs/CLI_REFERENCE.md#experiments-and-task-sets).
 
 The [shared evaluation workflow](plugins/codex-eval-plugin/skills/evaluate/WORKFLOW.md) is the authoritative guided process. The installed `$evaluate` skill loads it; repository users ask Codex to read the same file and use `./eval`. Plugin installation is optional when using this checkout. Keep the guide, catalog, CLI, and dashboard from the same version together.
 

@@ -41,7 +41,7 @@ function modelMedians(rows, x, y, grouping = 'model-effort') {
     provider:first.provider, model:first.model, effort:byModel?null:first.effort||'default', median:true,
     grouping:byModel?'model':'model-effort', efforts:[...new Set(all.map(r=>r.effort||'default'))],
     point_count:group.length,
-    task_count:new Set(group.map(r=>JSON.stringify([r.task_id,r.difficulty]))).size,
+    task_count:new Set(group.map(r=>JSON.stringify([r.experiment_id,r.task_set_id,r.task_id,r.difficulty]))).size,
     successes, attempts, expected_attempts:expected,
     result_status:attempts<expected?'pending':successes===attempts?'passed':successes===0?'failed':'mixed',
     [x]:scoreX?(attempts>0?100*successes/attempts:null):successCostX?successCost:median(group.map(r=>r[x])),
