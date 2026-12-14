@@ -11,7 +11,10 @@ Customer entry point: [setup and starter prompt](../CUSTOMER_STARTER_PROMPT.md).
 ### Run a real evaluation
 
 ```sh
+# For a new experiment. Use experiment list and show to reuse an existing one.
+./eval experiment create evaluations/my-experiment --name "My experiment"
 ./eval init evaluations/customer
+./eval experiment add-task-set evaluations/my-experiment customer --name "Customer tasks" --suite evaluations/customer/suite.json
 # Complete discovery.json.workflows and propose three Basic and five Hard tasks per workflow:
 ./eval portfolio evaluations/customer/discovery.json --suite evaluations/customer/suite.json --output evaluations/customer/portfolio.json
 # Replace example tasks with approved customer tasks, workflow IDs, and provenance.
@@ -26,9 +29,9 @@ Customer entry point: [setup and starter prompt](../CUSTOMER_STARTER_PROMPT.md).
 ./eval plan evaluations/customer/suite.json
 # After the customer approves the displayed plan:
 ./eval approve evaluations/customer/suite.json --by 'Customer reviewer'
-./eval run evaluations/customer/suite.json --output evaluations/customer-run
+./eval run evaluations/customer/suite.json --output evaluations/customer-run --experiment evaluations/my-experiment --task-set customer
 ./eval report evaluations/customer-run
-./eval dashboard evaluations/customer-run
+./eval dashboard evaluations/my-experiment
 ```
 
 The starter matrix covers the public OpenAI 5.6 Sol/Terra/Luna and GPT-6 Astra models, plus the cataloged Claude Fable/Opus/Sonnet/Haiku lineup, using a dated catalog. Edit `matrix` to choose explicit model IDs, effort settings, and repeats. Default sample matrix: **3 tasks × 36 model/effort configurations × 1 repeat = 108 calls**. There is **no spend stop by default**. Do a small smoke run first. Doctor checks local CLI versions, required flags, keys, and known model minimum versions; account access still needs a live check; unavailable lanes are never silently removed. `models --refresh --provider codex|claude` lists account-visible IDs without modifying the suite. Limited-access models remain included and explicitly marked; account access is not guaranteed.
@@ -51,6 +54,7 @@ New suites and smoke tests default to **no agent or grader timeout** (`limits.ag
 | `examples --query TEXT [--inventory]` | Search offline task design examples and upstream metadata |
 | `portfolio DISCOVERY --suite SUITE --output FILE` | Seed three Basic and five Hard slots per workflow by default and register coverage; author the customer-approved tasks before configuring execution |
 | `benchmarks`, `models` | Inspect dated methodology/model catalogs |
+| `experiment create/list/show/add-task-set/add-run` | Organize named experiments, task sets, and referenced runs |
 | `validate SUITE --check-graders` | Verify schema, paths, baseline failure, and oracle success |
 | `plan SUITE`, `approve SUITE --by NAME` | Review and seal exact inputs |
 | `run SUITE --output RUN [--resume]` | Run or resume the identical sealed matrix |
@@ -95,15 +99,15 @@ Source: [ianho-oai/codex-eval-plugin](https://github.com/ianho-oai/codex-eval-pl
 
 ### One-command provider smoke test
 
-The dashboard automatically combines every saved live run under `evaluations/` and refreshes every 15 seconds:
+The dashboard opens registered experiments under `evaluations/` and refreshes every 15 seconds. Without experiment indexes it retains legacy live-run discovery:
 
 ```sh
 ./eval dashboard
 ```
 
-You can also pass another evaluation workspace. Existing commands that point to a live run within `evaluations/` expand to the whole evaluation workspace. Synthetic demos stay separate and can be opened explicitly. The combined view retains failures, pending counts, source provenance, and checks of the original result artifacts. It does not rerun models or modify saved results. Separate smoke runs may use different environments and settings.
+Pass an experiment directory to keep its registered scope, or another evaluation workspace to switch between its experiments. For legacy runs, an unscoped run path under `evaluations/` still expands to the workspace; use `--scope` to restrict it. Synthetic demos stay separate and can be opened explicitly. The combined view retains failures, pending counts, source provenance, and checks of the original result artifacts. It does not rerun models or modify saved results. Separate smoke runs may use different environments and settings.
 
-Dashboard settings update the URL automatically. Bookmark or copy the current URL to restore task/model omissions, X/Y metrics, log scales, labels, Median focus, minimum pass rate, and greyed-out medians after refresh or in another tab on the same server. The view continues to use the latest results; newly discovered tasks/models are included by default. Open `/` without the `view` parameter (or click Codex Eval) to reset the view. CSV export retains the full server dataset, independent of these display filters.
+Dashboard settings update the URL automatically. Bookmark or copy the current URL to restore experiment, task/model omissions, X/Y metrics, log scales, labels, Median focus, minimum pass rate, and greyed-out medians after refresh or in another tab on the same server. The view continues to use the latest results; newly registered runs and their tasks/models are included by default. Open `/` (or click Codex Eval) to reset the view. CSV export includes runs for the selected experiment, tasks, and models. Axes, log scales, median grouping, and minimum pass rate are chart display settings and do not remove raw CSV rows.
 
 In Median focus, **Group medians by** selects **Model × effort** (default) or **Model**. Model grouping pools effort levels within each provider, keeping Codex, Claude and Copilot separate. Cost/latency medians give equal weight to measured task/configuration averages; score and score pies use passed/completed runs across the whole group, including rows with missing metric telemetry. Pending runs stay excluded from the score denominator. The URL preserves grouping, and muted medians are independent between grouping modes. Task points and exports are unchanged by this selector.
 
@@ -160,7 +164,49 @@ Labels can be `basic`, `easy`, `medium`, `hard`, `harder`, `harder-1`, or `harde
 
 The chart is the main view. Model-name labels use Codex blue (`#339cff`, blue300 in the [OpenAI developer stylesheet](https://developers.openai.com/_astro/PageLayout.BSuKgUPa.css)) and Claude orange. Typography prefers locally installed OpenAI Sans, the family identified in [OpenAI design guidelines](https://openai.com/brand/), with system sans-serif fallbacks; no font download is required. The task-description table remains; model summary tables, explanatory sections, and run-count badges are omitted from the UI. Detailed telemetry and source provenance remain available through CLI reports, JSON, and CSV.
 
+### Experiments and task sets
+
+The guided workflow always starts by asking **new experiment or existing experiment**, unless the customer already explicitly answered for this request. An experiment groups task sets, and each task set links its suite and runs. Creating or linking an experiment does not approve execution.
+
+```sh
+./eval experiment list evaluations
+./eval experiment create evaluations/my-experiment --name "My experiment"
+./eval init evaluations/my-experiment/task-sets/backend
+./eval experiment add-task-set evaluations/my-experiment backend --name "Backend tasks" \
+  --suite evaluations/my-experiment/task-sets/backend/suite.json
+./eval experiment show evaluations/my-experiment
+# Author tasks, configure, validate, review the plan, and obtain approval first.
+./eval run evaluations/my-experiment/task-sets/backend/suite.json \
+  --output evaluations/my-experiment/task-sets/backend/run-1 \
+  --experiment evaluations/my-experiment --task-set backend
+./eval dashboard evaluations/my-experiment
+```
+
+Repeat `add-task-set` for additional sets. For existing results, register a set without `--suite`, then use `experiment add-run EXPERIMENT TASK_SET RUN_DIR`. References are relative to `experiment.json`; source folders, frozen inputs, approvals, and signed results stay in place. Duplicate registration in the same set is idempotent; one run cannot be counted in two sets within the same experiment. A new suite revision requires a distinct task-set entry when a suite is linked.
+
+`dashboard evaluations` discovers experiment indexes and shows one experiment at a time. Choose an experiment, then select its tasks directly in the Tasks dropdown. Duplicate task names include their source group to distinguish versions. URLs preserve task/model selections, and CSV export follows them. Old task_set URL parameters are cleared so they cannot leave a hidden UI filter; the legacy CSV API still accepts task_set. Runs with missing/invalid evidence stay visible as unavailable, and totals cover only available runs. An empty experiment can be opened before its first run. Workspaces without indexes retain legacy discovery; use `dashboard RUN_DIR --scope` to view unregistered runs directly. `run` without experiment flags remains supported for historical automation, but the guided workflow must explicitly choose an experiment. A pending run registered before launch is not proof of execution or approval.
+
 ### Choose models, tasks, and repeats
+
+The catalog also includes these explicit selections, checked against public model documentation on **2026-10-22**:
+
+| Provider | Model IDs | Harness effort levels |
+| --- | --- | --- |
+| Codex | `gpt-6.1-sol`, `gpt-6-luna` | `low`, `medium`, `high`, `xhigh`, `max` |
+| Claude Code | `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` | `low`, `medium`, `high`, `xhigh`, `max` |
+
+These additions are opt-in; `init`, `--all-models`, and provider defaults retain the existing starter matrix. GPT-6 Astra and Claude Fable 5.1 remain in the catalog. Effort levels describe this fixed single-agent harness: Codex API-only `none`, delegation-based `ultra`, and `persistent` are excluded. The catalog's `default_effort` is the harness's smoke-test choice, not necessarily the provider's API default. Account access and the exact pinned CLI still need verification before an approved run. See [OpenAI model availability](https://learn.chatgpt.com/docs/models), [Claude models](https://platform.claude.com/docs/en/models/overview), and [Claude effort support](https://platform.claude.com/docs/en/build-with-claude/effort).
+
+For example, select these October catalog entries in a new suite at one effort level:
+
+```sh
+./eval configure evaluations/customer/suite.json \
+  --model codex:gpt-6.1-sol --model codex:gpt-6-luna \
+  --model claude:claude-opus-5-5 --model claude:claude-sonnet-5-5 \
+  --model claude:claude-haiku-5-5 --effort medium --repeats 1
+```
+
+Newly initialized suites copy the updated rate card. Existing suites keep their frozen pricing and settings; adding these models to an older suite also requires reviewing its rate card before renewed validation and approval. The new OpenAI prices include the existing long-context uncertainty envelope. Haiku 5.5's reference prices increase 5x above 100,000 input tokens, including cached input, cache writes, and output; Claude accounting continues to use native `total_cost_usd`, leaving missing costs unavailable. Sources: [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing).
 
 Configure an authored suite before validation and approval. Repeat `--model` and `--task` for any combination:
 

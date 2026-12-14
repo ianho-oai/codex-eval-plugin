@@ -7,10 +7,15 @@ const metrics = {
   input_tokens:'Total input tokens', output_tokens:'Output tokens', cache_read_tokens:'Cache read tokens'
 };
 let data = null;
+let experimentSelection='',loadGeneration=0,pendingLoads=0;
 const modelSelections=new Map(),taskSelections=new Map();
 const mutedMedians=new Set();
 const medianKey=r=>JSON.stringify([r.provider,r.model,r.grouping==='model'?'*':r.effort||'default']);
-const taskKey=r=>JSON.stringify([r.task_id,r.difficulty]);
+const taskKey=r=>JSON.stringify(r.task_set_id?[r.experiment_id,r.task_set_id,r.task_id,r.difficulty]:[r.task_id,r.difficulty]);
+function taskLabel(task){
+  const matches=new Set((data.averages||data.rows).filter(r=>r.task_id===task.task_id).map(taskKey));
+  return matches.size>1&&task.task_set_name?`${task.task_id} · ${task.task_set_name}`:task.task_id;
+}
 const modelLabel=r=>r.grouping==='model'?r.model:`${r.model} · ${r.effort||'default'}`;
 const modelKey=r=>JSON.stringify([r.provider,r.model]);
 const defined = x => typeof x === 'number' && Number.isFinite(x);
@@ -29,6 +34,8 @@ function syncScore(){
   $('median-score').setAttribute('aria-valuetext',`${value} percent`);
 }
 function restoreView(){
+  const params=new URL(location.href).searchParams;
+  experimentSelection=params.get('experiment')||'';
   let view={};
   try{const parsed=JSON.parse(new URL(location.href).searchParams.get('view'));if(parsed&&parsed.v===1)view=parsed;}catch{/* Invalid links use the normal defaults. */}
   for(const [id,fallback] of Object.entries(viewDefaults)){
@@ -38,18 +45,18 @@ function restoreView(){
     else if(id==='median-grouping')$(id).value=['model-effort','model'].includes(value)?value:fallback;
     else $(id).value=Object.hasOwn(metrics,value)?value:fallback;
   }
-  const keys=(value,size)=>Array.isArray(value)?value.filter(key=>{
+  const keys=(value,...sizes)=>Array.isArray(value)?value.filter(key=>{
     if(typeof key!=='string')return false;
-    try{const parts=JSON.parse(key);return Array.isArray(parts)&&parts.length===size&&parts.every(part=>typeof part==='string');}catch{return false;}
+    try{const parts=JSON.parse(key);return Array.isArray(parts)&&sizes.includes(parts.length)&&parts.every(part=>typeof part==='string');}catch{return false;}
   }):[];
   taskSelections.clear();modelSelections.clear();mutedMedians.clear();
-  for(const key of keys(view.omitTasks,2))taskSelections.set(key,false);
+  for(const key of keys(view.omitTasks,2,4))taskSelections.set(key,false);
   for(const key of keys(view.omitModels,2))modelSelections.set(key,false);
   for(const key of keys(view.mutedMedians,3))mutedMedians.add(key);
   syncScore();
   // Rebuild controls even when only selections changed, not the available data.
   $('task-options').replaceChildren();$('model-options').replaceChildren();
-  if(data){buildModels();buildTasks();render();}
+  if(data){buildScopes();buildModels();buildTasks();render();}
 }
 function saveView(){
   const view={v:1};
@@ -64,11 +71,14 @@ function saveView(){
     ['mutedMedians',[...mutedMedians]]
   ])if(keys.length)view[name]=keys.sort();
   const url=new URL(location.href);
+  if(experimentSelection)url.searchParams.set('experiment',experimentSelection);else url.searchParams.delete('experiment');
+  // Old task-set links must not retain an invisible restriction.
+  url.searchParams.delete('task_set');
   if(Object.keys(view).length>1)url.searchParams.set('view',JSON.stringify(view));else url.searchParams.delete('view');
   if(url.href!==location.href)history.replaceState(null,'',url);
 }
 restoreView();
-window.addEventListener('popstate',restoreView);
+window.addEventListener('popstate',()=>{data=null;restoreView();load();});
 function filtered(rows=data.averages||data.rows){return rows.filter(r=>taskSelections.get(taskKey(r))&&modelSelections.get(modelKey(r)));}
 const colors={codex:'#339cff',claude:'#eaa582',copilot:'#a78bfa'};
 const pointColor=r=>(r.successes??r.completion)>0?(colors[r.provider]||'#ccc'):'#a3a3a3';
@@ -82,6 +92,7 @@ function details(r,dot){
   const derivedAxes=[$('x').value,$('y').value].some(aggregateMetric);
   const fields=r.median?[['Model',r.model],['Summary',`${derivedAxes?'Grouped outcomes; other metrics use medians':'Median'} of ${r.point_count} task/configuration averages`],['Tasks',String(r.task_count)],['Results',medianStatusLabel(r)],['Reasoning effort',r.grouping==='model'?`Pooled: ${r.efforts.join(', ')}`:r.effort],[metricLabel($('x').value),formatMetric($('x').value)],[metricLabel($('y').value),formatMetric($('y').value)]]:
     [['Model',modelLabel(r)],['Task',r.task_id],['Difficulty',r.difficulty||'Unavailable'],['Result',resultLabel(r)],r.provider==='copilot'?['Usage value (not invoice)',money(r.copilot_usage_value_usd)]:['Average cost',money(r.cost_usd)],['Average latency',defined(r.latency_seconds)?num(r.latency_seconds)+' s':'Unavailable']];
+  if(r.task_set_name)fields.splice(1,0,['Task set',r.task_set_name]);
   for(const [label,value] of fields){
     list.append(el('dt',label),el('dd',value,label==='Model'?'model':undefined));
   }
@@ -228,8 +239,9 @@ function modelSummary(){
   $('models-summary').textContent=count===0?'No models':count===boxes.length?'All models':`${count} model${count===1?'':'s'}`;
 }
 function buildModels(){
-  const models=[...new Map(data.rows.map(r=>[modelKey(r),{provider:r.provider,model:r.model}])).values()].sort((a,b)=>(a.provider==='codex'?-1:1)-(b.provider==='codex'?-1:1)||a.provider.localeCompare(b.provider)||a.model.localeCompare(b.model));
+  const models=[...new Map((data.averages||data.rows).map(r=>[modelKey(r),{provider:r.provider,model:r.model}])).values()].sort((a,b)=>(a.provider==='codex'?-1:1)-(b.provider==='codex'?-1:1)||a.provider.localeCompare(b.provider)||a.model.localeCompare(b.model));
   const keys=models.map(modelKey),current=[...$('model-options').querySelectorAll('input.choice')].map(b=>b.value);
+  if(!keys.length){$('model-options').replaceChildren();modelSummary();return;}
   if(JSON.stringify(keys)===JSON.stringify(current))return;
   $('model-options').replaceChildren();
   for(const provider of [...new Set(models.map(m=>m.provider))]){
@@ -246,8 +258,9 @@ function buildModels(){
 }
 function buildTasks(){
   const rank={basic:-1,easy:0,medium:1,hard:2,harder:3,'harder-1':4,'harder-2':5};
-  const tasks=[...new Map(data.rows.map(r=>[taskKey(r),r])).values()].sort((a,b)=>(rank[a.difficulty]??4)-(rank[b.difficulty]??4)||a.task_id.localeCompare(b.task_id));
+  const tasks=[...new Map((data.averages||data.rows).map(r=>[taskKey(r),r])).values()].sort((a,b)=>(rank[a.difficulty]??4)-(rank[b.difficulty]??4)||a.task_id.localeCompare(b.task_id));
   const keys=tasks.map(taskKey),current=[...$('task-options').querySelectorAll('input.choice')].map(b=>b.value);
+  if(!keys.length){$('task-options').replaceChildren();$('tasks-summary').textContent='No tasks';return;}
   if(JSON.stringify(keys)===JSON.stringify(current))return;
   $('task-options').replaceChildren();
   const summary=()=>{const boxes=[...$('task-options').querySelectorAll('input.choice')],count=boxes.filter(b=>b.checked).length;$('tasks-summary').textContent=count===0?'No tasks':count===boxes.length?'All tasks':`${count} task${count===1?'':'s'}`;};
@@ -257,7 +270,7 @@ function buildTasks(){
       const key=taskKey(task);if(!taskSelections.has(key))taskSelections.set(key,true);
       const label=el('label',undefined,'model-option'),input=el('input');input.type='checkbox';input.className='choice';input.value=key;input.checked=taskSelections.get(key);
       input.addEventListener('change',()=>{taskSelections.set(key,input.checked);summary();render();});
-      label.append(input,el('span',task.task_id));group.append(label);
+      label.append(input,el('span',taskLabel(task)));group.append(label);
     }
     $('task-options').append(group);
   }
@@ -268,13 +281,18 @@ function taskTable(rows){
   const visible=new Set(rows.map(r=>JSON.stringify([r.source_run||'',taskKey(r)]))),seen=new Set();
   const tasks=(data.tasks||[]).filter(t=>visible.has(JSON.stringify([t.source_run||'',taskKey(t)])));
   for(const task of tasks.sort((a,b)=>a.task_id.localeCompare(b.task_id))){
-    const key=JSON.stringify([task.task_id,task.difficulty,task.use_case,task.human_summary]);if(seen.has(key))continue;seen.add(key);
-    const row=el('tr');for(const value of [task.task_id,task.human_summary||'A workflow summary was not recorded for this task.',task.difficulty||'Not recorded',task.use_case||'Not recorded'])row.append(el('td',value));body.append(row);
+    const key=JSON.stringify([task.task_set_id,task.task_id,task.difficulty,task.use_case,task.human_summary]);if(seen.has(key))continue;seen.add(key);
+    const row=el('tr');for(const value of [taskLabel(task),task.human_summary||'A workflow summary was not recorded for this task.',task.difficulty||'Not recorded',task.use_case||'Not recorded'])row.append(el('td',value));body.append(row);
   }
   if(!seen.size){const row=el('tr'),cell=el('td','No tasks selected.');cell.colSpan=4;row.append(cell);body.append(row);}
 }
 function render(){
   if(!data)return;
+  const unavailable=(data.unavailable_runs||[]),simulated=data.run.simulation||data.rows.some(r=>r.simulation);
+  $('banner').hidden=!simulated&&!unavailable.length;
+  $('banner').textContent=simulated?'Demo data — synthetic interface fixtures.':unavailable.length?`${unavailable.length} registered run(s) unavailable or awaiting results in this selection. This view is partial; unavailable runs are excluded from displayed totals.`:'';
+  $('run-issues').hidden=!unavailable.length;
+  $('run-issue-list').replaceChildren(...unavailable.map(r=>el('li',`${r.task_set_name}: ${r.source_run} — ${r.diagnostic}`)));
   const scoreX=$('x').value==='average_score',scoreY=$('y').value==='average_score',scoreAxis=scoreX||scoreY;
   const aggregateAxis=[$('x').value,$('y').value].some(aggregateMetric);
   if(aggregateAxis)$('median-focus').checked=true;
@@ -283,6 +301,15 @@ function render(){
   $('median-focus').disabled=aggregateAxis;$('log-x').disabled=scoreX;$('log-y').disabled=scoreY;
   $('median-control').title=aggregateAxis?'Outcome metrics require grouped mode.':'';
   saveView();
+  const csv=new URL('/results.csv',location.origin);
+  if(experimentSelection)csv.searchParams.set('experiment',experimentSelection);
+  const selection={};
+  for(const [name,selections] of [['omitTasks',taskSelections],['omitModels',modelSelections]]){
+    const omitted=[...selections].filter(([,selected])=>!selected).map(([key])=>key);
+    if(omitted.length)selection[name]=omitted;
+  }
+  if(Object.keys(selection).length)csv.searchParams.set('selection',JSON.stringify(selection));
+  document.querySelector('a.export').href=csv.pathname+csv.search;
   const showMedians=aggregateAxis||$('task-options').querySelectorAll('input.choice:checked').length>1;
   const focus=showMedians&&$('median-focus').checked;
   $('median-control').hidden=!showMedians;$('median-legend').hidden=!focus;$('task-legend').hidden=focus;
@@ -294,18 +321,43 @@ function render(){
   $('median-scores-legend').hidden=!$('median-scores').checked;
   const rows=filtered();plot(rows,showMedians);taskTable(filtered(data.rows));
 }
-async function load(){
-  try{
-    const r=await fetch('/api/results');if(!r.ok)throw new Error(`Results request failed (${r.status})`);
-    const next=await r.json(),unchanged=data&&JSON.stringify(data)===JSON.stringify(next);data=next;
-    const simulated=data.run.simulation||data.rows.some(r=>r.simulation);
-    $('banner').hidden=!simulated;
-    $('banner').textContent=simulated?'Demo data — synthetic interface fixtures.':'';
-    if(unchanged)return;
-    buildModels();buildTasks();
-    render();
-  }catch(e){$('banner').hidden=false;$('banner').textContent=e.message;}
+function buildScopes(){
+  document.querySelector('h1').textContent=data?.experiment?.name||'Workflow evaluation';
 }
+async function load(){
+  const generation=++loadGeneration;
+  pendingLoads++;
+  if(!data){
+    $('banner').hidden=false;$('banner').textContent='Loading experiment results…';
+    document.querySelector('a.export').removeAttribute('href');
+  }
+  try{
+    const listing=await fetch('/api/experiments');if(!listing.ok)throw new Error(`Experiment listing failed (${listing.status})`);
+    const {experiments}=await listing.json();if(generation!==loadGeneration)return;
+    $('experiment-control').hidden=!experiments.length;
+    $('experiment').replaceChildren();
+    for(const e of experiments)option($('experiment'),e.id,e.name);
+    if(!experimentSelection&&experiments.length)experimentSelection=experiments[0].id;
+    if(experimentSelection&&!experiments.some(e=>e.id===experimentSelection))option($('experiment'),experimentSelection,'Unavailable experiment');
+    $('experiment').value=experimentSelection;
+    const r=await fetch('/api/results'+(experimentSelection?'?experiment='+encodeURIComponent(experimentSelection):''));
+    if(!r.ok)throw new Error(`Results request failed (${r.status})`);
+    const next=await r.json();if(generation!==loadGeneration)return;
+    const unchanged=data&&JSON.stringify(data)===JSON.stringify(next);data=next;
+    if(unchanged)return;
+    buildScopes();buildModels();buildTasks();
+    render();
+  }catch(e){if(generation!==loadGeneration)return;data=null;document.querySelector('a.export').removeAttribute('href');$('plot').replaceChildren();$('task-summaries').replaceChildren();$('run-issues').hidden=true;$('banner').hidden=false;$('banner').textContent=e.message;}
+  finally{pendingLoads--;}
+}
+$('experiment').addEventListener('change',()=>{
+  experimentSelection=$('experiment').value;data=null;
+  taskSelections.clear();modelSelections.clear();mutedMedians.clear();$('task-options').replaceChildren();$('model-options').replaceChildren();
+  $('task-summaries').replaceChildren();$('run-issues').hidden=true;
+  document.querySelector('h1').textContent=$('experiment').selectedOptions[0].textContent;
+  $('tasks-summary').textContent='Loading tasks…';$('models-summary').textContent='Loading models…';
+  $('plot').replaceChildren();saveView();load();
+});
 for(const id of ['x','y','labels','median-focus','median-scores','median-grouping','log-x','log-y'])$(id).addEventListener('change',render);
 $('median-score').addEventListener('input',()=>{
   syncScore();
@@ -313,4 +365,5 @@ $('median-score').addEventListener('input',()=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideDetails();$('models-menu').open=false;$('tasks-menu').open=false;}});
 window.addEventListener('resize',hideDetails);document.addEventListener('pointerdown',e=>{if(!e.target.closest('.point'))hideDetails();if(!e.target.closest('#models-menu'))$('models-menu').open=false;if(!e.target.closest('#tasks-menu'))$('tasks-menu').open=false;});
-load();setInterval(load,15000);
+// A slow response must finish before polling again, or every refresh invalidates it.
+load();setInterval(()=>{if(!pendingLoads)load();},15000);

@@ -18,7 +18,7 @@ $evaluate
 
 Help me compare Codex against Claude Code, GitHub Copilot, or both on representative tasks from my team's software workflows.
 
-Read the evaluation workflow bundled with this installed plugin and follow it from discovery to results. Use that package's CLI, task references, and dashboard. Preserve any provider, task, effort, or budget choices I give you. If I haven't selected the comparison providers or discovery sources, help me choose them first. Obtain the approvals required by the workflow before accessing private sources or starting paid execution.
+Read the evaluation workflow bundled with this installed plugin and follow it from experiment selection to results. Use that package's CLI, task references, and dashboard. Preserve any provider, task, effort, or budget choices I give you. Help me choose the experiment, comparison providers, and discovery sources where needed. Obtain the approvals required by the workflow before accessing private sources or starting paid execution.
 
 Ask me for the customer context you need to begin.
 ```
@@ -32,7 +32,7 @@ No plugin installation is needed. Open this evaluation-kit checkout in Codex and
 ```text
 Help me run a customer evaluation comparing Codex with Claude Code, GitHub Copilot, or both.
 
-Read plugins/codex-eval-plugin/skills/evaluate/WORKFLOW.md and follow that shared process. Use ./eval from this checkout for validation, execution, reports, and the bundled dashboard. Keep customer files under an ignored evaluations/ directory. Ask which customer workflows and sources to use; opening this evaluation-kit repo does not mean it is the customer repository to benchmark. Preserve my explicit choices and obtain the approvals required by the workflow.
+Read plugins/codex-eval-plugin/skills/evaluate/WORKFLOW.md and follow that shared process. Use ./eval from this checkout for validation, execution, reports, and the bundled dashboard. Keep customer files under an ignored evaluations/ directory. Start with experiment selection, then ask which customer workflows and sources to use. Opening this evaluation-kit repo does not mean it is the customer repository to benchmark. Preserve my explicit choices and obtain the approvals required by the workflow.
 ```
 
 Python 3.11+ and the task runtime are required. The workflow checks the native CLIs and credentials for selected providers; do not paste keys into chat. For expectations see the [product overview](OVERVIEW.md); for manual commands and setup problems see the [CLI reference](docs/CLI_REFERENCE.md) and [troubleshooting](docs/TROUBLESHOOTING.md).

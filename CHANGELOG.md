@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0 — Unreleased
+
+- Add experiment indexes with named task sets and linked runs, CLI management, explicit run registration, and dashboard Experiment → Tasks selection with task/model-filtered CSV export. Preserve signed results and show unavailable runs as partial coverage. Require the guided workflow to ask new versus existing experiment before discovery.
+- Add opt-in GPT-6.1 Sol, GPT-6 Luna, Claude Opus 5.5, Sonnet 5.5, and Haiku 5.5 catalog entries with low through max effort and public pricing checked on 2026-10-22. Preserve the starter matrix and older model/rate entries. Record Haiku's 100K prompt pricing tier; Claude costs still come from native receipts.
+
 ## 0.12.1 — 2026-09-25
 
 - Make the single evaluation skill a thin entrypoint to a shared packaged workflow guide, used by both installed-plugin and direct-repository customers. Preserve the existing execution and approval contract.

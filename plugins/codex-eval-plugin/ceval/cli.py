@@ -24,6 +24,7 @@ from .catalog import examples, portfolio
 from .progress import progress
 from .reflection import reflect, clear_review_pause
 from .copilot_auth import selected_account
+from .experiments import create_experiment, list_experiments, show_experiment, add_task_set, add_run
 
 
 def load_local_keys():
@@ -334,6 +335,13 @@ def parser():
     p = argparse.ArgumentParser(prog='codex-eval', description='Discover, freeze, run, grade, and compare native coding agents.')
     p.add_argument('--version', action='version', version=__version__)
     sub = p.add_subparsers(dest='command', required=True)
+    a = sub.add_parser('experiment', help='Organize task sets and runs without changing their evidence')
+    commands = a.add_subparsers(dest='experiment_command', required=True)
+    b = commands.add_parser('create'); b.add_argument('directory'); b.add_argument('--name', required=True)
+    b = commands.add_parser('list'); b.add_argument('workspace', nargs='?', default='evaluations')
+    b = commands.add_parser('show'); b.add_argument('experiment')
+    b = commands.add_parser('add-task-set'); b.add_argument('experiment'); b.add_argument('id'); b.add_argument('--name', required=True); b.add_argument('--suite')
+    b = commands.add_parser('add-run'); b.add_argument('experiment'); b.add_argument('task_set'); b.add_argument('run_dir')
     a = sub.add_parser('init'); a.add_argument('directory'); a.add_argument('--mode', choices=['docker', 'local'], default='local', help='Execution environment (default: local; Docker only when explicitly requested)'); a.add_argument('--image')
     for name in ('plan', 'validate', 'approve', 'doctor'):
         a = sub.add_parser(name); a.add_argument('suite')
@@ -350,6 +358,7 @@ def parser():
     e = a.add_mutually_exclusive_group(); e.add_argument('--all-efforts', action='store_true', help='Use every catalog-supported effort for each selected model'); e.add_argument('--effort', action='append', help='Select an effort supported by every selected model; repeat for more')
     t = a.add_mutually_exclusive_group(); t.add_argument('--task', action='append'); t.add_argument('--all-tasks', action='store_true')
     a = sub.add_parser('run'); a.add_argument('suite'); a.add_argument('--output', required=True); a.add_argument('--resume', action='store_true'); a.add_argument('--workers', type=int, default=5, help='Concurrent attempts; refill each freed slot (default: 5)'); a.add_argument('--slot-pool', help='Share the worker limit with other batches using this directory'); a.add_argument('--transient-retries', '--rate-limit-retries', dest='rate_limit_retries', type=int, default=3, help='Cumulative additional attempts per cell for rate limits or explicit capacity errors; invocation-wide ceiling (default: 3)'); a.add_argument('--retry-delay', type=float, default=30, help='Initial retry delay in seconds, doubled per retry (default: 30)')
+    a.add_argument('--experiment', help='Explicit experiment chosen by the customer'); a.add_argument('--task-set', help='Task-set ID within that experiment')
     a = sub.add_parser('models'); a.add_argument('--provider', choices=['codex', 'claude', 'copilot']); a.add_argument('--refresh', action='store_true')
     sub.add_parser('benchmarks'); sub.add_parser('self-check')
     a = sub.add_parser('examples'); a.add_argument('--query', default=''); a.add_argument('--workflow'); a.add_argument('--limit', type=int, default=10); a.add_argument('--inventory', action='store_true')
@@ -366,7 +375,7 @@ def parser():
     a.add_argument('--pause-on-review', action='store_true', help='Request graceful pause of active runs with review signals')
     a = sub.add_parser('review-clear', help='Record review and clear only a drained task-quality pause')
     a.add_argument('run_dir'); a.add_argument('--by', required=True); a.add_argument('--reason', required=True)
-    a = sub.add_parser('dashboard'); a.add_argument('run_dir', nargs='*', default=['evaluations'], help='Evaluation workspace(s); defaults to all live runs under evaluations/'); a.add_argument('--port', type=int, default=8765); a.add_argument('--scope', action='store_true', help='Show only the supplied run(s) or directory tree; do not expand to the entire evaluation workspace')
+    a = sub.add_parser('dashboard'); a.add_argument('run_dir', nargs='*', default=['evaluations'], help='Experiment or workspace directories. Defaults to registered experiments in evaluations/, or live runs if no indexes exist'); a.add_argument('--port', type=int, default=8765); a.add_argument('--scope', action='store_true', help='Show only the supplied run(s) or directory tree; do not expand to the entire evaluation workspace')
     a = sub.add_parser('export'); a.add_argument('--output', default='dist')
     a = sub.add_parser('demo'); a.add_argument('--output', default='evaluations/demo')
     a = sub.add_parser('image-pin'); a.add_argument('suite'); a.add_argument('--image', required=True)
@@ -382,6 +391,12 @@ def main(argv=None):
         load_local_keys()
         c = a.command
         if c == 'init': result = initialize(a.directory, a.mode, a.image)
+        elif c == 'experiment':
+            if a.experiment_command == 'create': result = create_experiment(a.directory, a.name)
+            elif a.experiment_command == 'list': result = {'experiments': list_experiments(a.workspace)}
+            elif a.experiment_command == 'show': result = show_experiment(a.experiment)
+            elif a.experiment_command == 'add-task-set': result = add_task_set(a.experiment, a.id, a.name, a.suite)
+            else: result = add_run(a.experiment, a.task_set, a.run_dir)
         elif c in ('plan', 'validate', 'approve', 'doctor'):
             path, s, tasks, pricing, seal = load_suite(a.suite)
             if c == 'doctor': result = doctor(s, a.check_model_access)
@@ -400,6 +415,9 @@ def main(argv=None):
                                                   a.copilot_account, a.copilot_token, a.copilot_binary, a.copilot_max_ai_credits, a.copilot_no_credit_limit, a.provider)
         elif c == 'run':
             from .parallel import run as queued_run
+            require(bool(a.experiment) == bool(a.task_set), 'Use --experiment and --task-set together')
+            if a.experiment:
+                add_run(a.experiment, a.task_set, a.output, pending=True, suite=a.suite)
             result = queued_run(a.suite, a.output, a.resume, a.workers, a.slot_pool, a.rate_limit_retries, a.retry_delay)
         elif c == 'models': result = models(a.provider, a.refresh)
         elif c == 'benchmarks': result = read_json(DATA/'benchmarks.json')

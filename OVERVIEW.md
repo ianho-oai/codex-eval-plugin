@@ -9,6 +9,7 @@ The shared [evaluation workflow](plugins/codex-eval-plugin/skills/evaluate/WORKF
 | Stage | Customer experience | Underlying functionality |
 | --- | --- | --- |
 | Start | Choose Codex + Claude Code, Codex + GitHub Copilot, or all three. Follow the starter prompt to install from this repository and invoke `$evaluate`. | One exportable plugin bundles one skill, the CLI, task references, schemas, and dashboard. No repository clone is required for customer installation. |
+| Choose an experiment | Create an experiment or select an existing one, then choose or add a task set. | An experiment index links suites and runs in place. Each run retains its own approval and evidence. |
 | Discover | Combine a conversation, selected local sessions from the last 90 days, or selected repositories/PRs/MRs. Ask to build the proposal whenever ready. | The agent asks follow-ups; CLI helpers extract consented evidence into ignored customer files. The CLI does not independently infer workflows. |
 | Approve tasks | Review three Basic and five Hard tasks per workflow, plain-language summaries, acceptance checks, and source links. | The skill adapts examples from the local benchmark catalog or explains an original design. Tasks are freshly authored, not official benchmark reproductions. |
 | Prepare | Review self-contained tasks using available lightweight test runners. | Each task has instructions, baseline files, allowed changes, a separate grader, and a known-good solution. Validation checks that baseline fails and solution passes. Environment preparation precedes timed execution. |
@@ -37,6 +38,8 @@ Completion requires successful provider execution, allowed changes, and a passin
 Local mode runs trusted fixtures on the customer's host. It does not enforce grader secrecy or host isolation. Difficulty should come from software behavior and interacting modules, with setup already prepared.
 
 ## Dashboard
+
+Choose an experiment, then filter tasks and models. The CSV follows those selections. The dashboard flags missing or invalid runs and excludes them from totals.
 
 Both axis dropdowns keep the same options for every provider. New views start with task cost versus latency; saved selections persist. Average score and cost per verified success are available on either axis and force grouped mode. Task cost displays Copilot native dollar usage valuation with an explicit non-invoice label; missing measurements remain visible.
 

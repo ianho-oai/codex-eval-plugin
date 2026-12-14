@@ -10,9 +10,10 @@ import statistics
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 from .core import DATA, EvalError, child, digest, load_suite, read_json, require, write_json
+from .experiments import list_experiments, load_experiment, resolve_reference
 
 
 def legacy_summary(spec):
@@ -278,6 +279,11 @@ def dashboard_pricing(data, pricing, provenance):
 
 
 def dashboard_dataset(roots, *, scope=False, pricing_path=None):
+    values = [roots] if isinstance(roots, (str, Path)) else list(roots)
+    experiments = [value for value in values if Path(value).name == 'experiment.json' or (Path(value)/'experiment.json').is_file()]
+    if experiments:
+        require(len(values) == 1, 'View one experiment at a time')
+        return experiment_dataset(experiments[0], pricing_path=pricing_path)
     pricing_path = Path(pricing_path or DATA/'rates.json').resolve()
     pricing = read_json(pricing_path)  # Re-read on every request; no server restart for rate edits.
     require(isinstance(pricing, dict) and pricing.get('schema_version') == 1
@@ -292,10 +298,8 @@ def dashboard_dataset(roots, *, scope=False, pricing_path=None):
     def view(root):
         return dashboard_pricing(dataset(root, comparison=True), pricing, provenance)
 
-    if isinstance(roots, (str, Path)):
-        roots = [roots]
     discovered = []
-    for value in roots:
+    for value in values:
         root = Path(value).resolve()
         if (root/'run.json').is_file():
             # Existing per-run commands also show the whole evaluation workspace.
@@ -350,6 +354,75 @@ def dashboard_dataset(roots, *, scope=False, pricing_path=None):
             'summary': dict(summarize(rows, scheduled), comparison_policy='exclude_rate_limits_v1',
                             excluded_rate_limit_attempts=len(rate_limit_exclusions),
                             rate_limit_only_cells=len(accounting_rows)-len(rows))}
+
+
+def experiment_dataset(value, *, pricing_path=None, task_set_id=None):
+    path, experiment = load_experiment(value)
+    require(not task_set_id or any(t['id'] == task_set_id for t in experiment['task_sets']), 'Unknown task-set selection')
+    collections = {key: [] for key in ('rows', 'tasks', 'averages', 'accounting_rows',
+                                      'reset_rows', 'excluded_rows', 'rate_limit_exclusions')}
+    sources, unavailable, stops = [], [], []
+    scheduled = 0
+    pricing = None
+    for task_set in experiment['task_sets']:
+        if task_set_id and task_set['id'] != task_set_id:
+            continue
+        for reference in task_set['runs']:
+            root = resolve_reference(path, reference)
+            context = dict(experiment_id=experiment['id'], experiment_name=experiment['name'],
+                           task_set_id=task_set['id'], task_set_name=task_set['name'], source_run=str(root))
+            try:
+                require(not (root/'experiment.json').exists(), 'Run reference points to an experiment index')
+                raw = read_json(root/'run.json')
+                require(isinstance(raw, dict) and isinstance(raw.get('suite'), dict)
+                        and isinstance(raw['suite'].get('name'), str) and raw['suite']['name'].strip()
+                        and isinstance(raw.get('schedule'), list), 'Invalid run manifest')
+                require(not raw.get('simulation'), 'Synthetic run in live experiment')
+                require((root/'results.json').is_file() or not raw.get('completed_cells'),
+                        'Completed run evidence is missing')
+                data = dashboard_dataset([root], scope=True, pricing_path=pricing_path)
+            except (EvalError, OSError, KeyError, TypeError, ValueError, AttributeError) as error:
+                unavailable.append(dict(context, diagnostic=str(error)))
+                continue
+            for key, entries in collections.items():
+                entries.extend(dict(row, **context) for row in data.get(key, []))
+            scheduled += data['summary']['scheduled']
+            pricing = data.get('dashboard_pricing')
+            sources.append(dict(context, id=str(root), name=data['run']['suite']['name'], state=data['run'].get('state')))
+            if data['run'].get('stop_reason'):
+                stops.append(data['run']['stop_reason'])
+    summary = summarize(collections['rows'], scheduled)
+    summary.update(unavailable_runs=len(unavailable), comparison_policy='exclude_rate_limits_v1',
+                   excluded_rate_limit_attempts=len(collections['rate_limit_exclusions']),
+                   rate_limit_only_cells=len(collections['accounting_rows'])-len(collections['rows']))
+    return dict(schema_version=1, experiment=experiment, dashboard_pricing=pricing, **collections,
+                unavailable_runs=unavailable, summary=summary,
+                accounting_summary=summarize(collections['accounting_rows'], scheduled),
+                run={'suite': {'name': experiment['name']}, 'state': 'partial' if unavailable else 'combined',
+                     'sources': sources, 'stop_reason': '; '.join(stops) or None,
+                     'comparison_note': 'Task sets and runs retain separate settings and provenance. Combined display does not establish benchmark parity.'})
+
+
+def dashboard_experiments(roots):
+    values = [roots] if isinstance(roots, (str, Path)) else roots
+    found = {}
+    for value in values:
+        root = Path(value).resolve()
+        for experiment in list_experiments(root):
+            prior = found.get(experiment['id'])
+            require(prior is None or prior['path'] == experiment['path'], 'Duplicate experiment IDs')
+            found[experiment['id']] = experiment
+    return list(found.values())
+
+
+def selected_dashboard(roots, scope=False, experiment_id=None, task_set_id=None):
+    experiments = dashboard_experiments(roots)
+    if experiments:
+        selected = next((e for e in experiments if e['id'] == experiment_id), None) if experiment_id else experiments[0]
+        require(selected is not None, 'Unknown experiment selection')
+        return experiment_dataset(selected['path'], task_set_id=task_set_id)
+    require(not experiment_id and not task_set_id, 'Unknown experiment selection')
+    return dashboard_dataset(roots, scope=scope)
 
 
 MEAN_FIELDS = ('cost_usd', 'latency_seconds', 'input_tokens', 'output_tokens', 'cache_read_tokens',
@@ -423,7 +496,7 @@ def summarize(rows, scheduled):
     return {'scheduled': scheduled, 'attempted': len(rows), 'pending': max(0, scheduled-len(rows)), 'groups': summary}
 
 
-CSV_FIELDS = ['source_run', 'task_id', 'difficulty', 'recorded_difficulty', 'provider', 'model', 'effort', 'repeat', 'completion', 'status',
+CSV_FIELDS = ['experiment_id', 'experiment_name', 'task_set_id', 'task_set_name', 'source_run', 'task_id', 'difficulty', 'recorded_difficulty', 'provider', 'model', 'effort', 'repeat', 'completion', 'status',
               'valid', 'simulation', 'execution_mode', 'latency_seconds', 'agent_seconds', 'grader_seconds',
               'input_tokens', 'uncached_input_tokens', 'output_tokens', 'cache_read_tokens',
               'cache_write_tokens', 'reasoning_tokens', 'turns', 'turn_unit', 'tool_calls', 'cost_usd',
@@ -434,6 +507,34 @@ CSV_FIELDS = ['source_run', 'task_id', 'difficulty', 'recorded_difficulty', 'pro
               'copilot_premium_requests', 'copilot_nano_aiu', 'copilot_ai_credits',
               'copilot_usage_value_usd', 'known_copilot_ai_credits', 'known_copilot_usage_value_usd',
               'copilot_usage_value_source', 'copilot_usage_source', 'observed_models']
+
+
+def filtered_export_rows(rows, selection=None):
+    """Apply dashboard task/model omissions, preserving namespaced task identities."""
+    if selection is None:
+        return rows
+    try:
+        filters = json.loads(selection)
+        if not isinstance(filters, dict) or set(filters) - {'omitTasks', 'omitModels'}:
+            raise ValueError('Expected an object')
+        omitted = {}
+        for name, sizes in [('omitTasks', (2, 4)), ('omitModels', (2,))]:
+            values = filters.get(name, [])
+            if not isinstance(values, list):
+                raise ValueError('Expected a list')
+            keys = set()
+            for value in values:
+                key = json.loads(value)
+                if not isinstance(key, list) or len(key) not in sizes or not all(isinstance(v, str) for v in key):
+                    raise ValueError('Invalid selection key')
+                keys.add(tuple(key))
+            omitted[name] = keys
+    except (ValueError, TypeError) as exc:
+        raise EvalError('Invalid dashboard selection') from exc
+    def selected(row):
+        task = (row.get('experiment_id'), row['task_set_id'], row['task_id'], row['difficulty']) if row.get('task_set_id') else (row['task_id'], row['difficulty'])
+        return task not in omitted['omitTasks'] and (row['provider'], row['model']) not in omitted['omitModels']
+    return [row for row in rows if selected(row)]
 
 
 def csv_text(rows):
@@ -478,12 +579,18 @@ class Handler(BaseHTTPRequestHandler):
         if host not in ('127.0.0.1', 'localhost'):
             self.send_error(403)
             return
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
+        query = parse_qs(parsed.query)
+        selected = query.get('experiment', [None])[0]
         try:
-            if path == '/api/results':
-                data, mime = json.dumps(dashboard_dataset(self.root, scope=self.scope)).encode(), 'application/json'
+            if path == '/api/experiments':
+                data, mime = json.dumps({'experiments': dashboard_experiments(self.root)}).encode(), 'application/json'
+            elif path == '/api/results':
+                data, mime = json.dumps(selected_dashboard(self.root, self.scope, selected)).encode(), 'application/json'
             elif path == '/results.csv':
-                data, mime = csv_text(dashboard_dataset(self.root, scope=self.scope)['rows']).encode(), 'text/csv'
+                rows = selected_dashboard(self.root, self.scope, selected, query.get('task_set', [None])[0])['rows']
+                data, mime = csv_text(filtered_export_rows(rows, query.get('selection', [None])[0])).encode(), 'text/csv'
             elif path in ('/', '/app.js', '/medians.js', '/style.css'):
                 p = DATA / 'web' / {'/': 'index.html', '/app.js': 'app.js', '/medians.js': 'medians.js', '/style.css': 'style.css'}[path]
                 data, mime = p.read_bytes(), {'/': 'text/html', '/app.js': 'text/javascript', '/medians.js': 'text/javascript', '/style.css': 'text/css'}[path]
@@ -506,7 +613,7 @@ class Handler(BaseHTTPRequestHandler):
 def serve(root, port, scope=False):
     roots = [root] if isinstance(root, (str, Path)) else root
     roots = [Path(p).resolve() for p in roots]
-    dashboard_dataset(roots, scope=scope)
+    selected_dashboard(roots, scope)
     server = ThreadingHTTPServer(('127.0.0.1', port), partial(Handler, root=roots, scope=scope))
     print(f'Dashboard: http://127.0.0.1:{server.server_port}', flush=True)
     try:

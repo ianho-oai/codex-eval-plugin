@@ -2,12 +2,14 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workflow evaluation · Codex Eval</title><link rel="stylesheet" href="/style.css"></head>
 <body>
-<header><a class="brand" href="/">Codex Eval</a><a class="export" href="/results.csv">Export CSV ↗</a></header>
+<header><a class="brand" href="/">Codex Eval</a><a class="export" href="/results.csv" title="Export runs for the selected tasks and models">Export CSV ↗</a></header>
 <main>
   <div class="page-heading"><h1>Workflow evaluation</h1><div class="heading-toggles"><label id="median-control" class="label-toggle" hidden><span>Median focus</span><input id="median-focus" type="checkbox" role="switch"></label><label id="median-scores-control" class="scale-toggle" hidden><input id="median-scores" type="checkbox" checked>Show score pies</label><label class="label-toggle"><span>Show labels</span><input id="labels" type="checkbox" role="switch" checked></label></div></div>
   <div id="banner" class="banner" role="status" hidden></div>
+  <details id="run-issues" hidden><summary>Unavailable runs</summary><ul id="run-issue-list"></ul></details>
   <section class="panel" aria-label="Workflow evaluation chart">
     <div class="controls">
+      <label id="experiment-control" hidden>Experiment<select id="experiment"></select></label>
       <div class="model-filter"><span id="tasks-label">Tasks</span><details id="tasks-menu"><summary id="tasks-summary" aria-labelledby="tasks-label tasks-summary">All tasks</summary><div id="task-options" class="model-options"></div></details></div>
       <div class="model-filter"><span id="models-label">Models</span><details id="models-menu"><summary id="models-summary" aria-labelledby="models-label models-summary">All models</summary><div id="model-options" class="model-options"></div></details></div>
       <div class="axis-controls">
